@@ -117,7 +117,9 @@ function show(r) {
   $("consent").textContent = whatsapp ? (r.ok_to_publish ? "The customer ticked OK to publish." : "The customer did not tick OK to publish.") : "";
   $("consent").hidden = !whatsapp;
   $("note").textContent = whatsapp
-    ? "Approving shows the first name, stars and comment on these product pages and counts the stars in their rating."
+    ? (r.review
+      ? "Approving shows the first name, stars and comment on these product pages and counts the stars in their rating."
+      : "Nothing is written, so approving shows no review card: the stars only count in these products' rating and number of reviews.")
     : "Approving shows this review exactly as written and counts its stars in the product's rating. A review deleted from the Google Sheet will not appear, even if approved.";
   const [cls, label] = STATUS[r.status] || STATUS.new;
   $("status").className = "status " + cls;
