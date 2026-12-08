@@ -7,8 +7,10 @@
 <meta name="referrer" content="no-referrer">
 <title>Review Approval · The Element</title>
 <!--
-  Approve or reject one held 1-2★ website review. reviews-sync keeps those reviews off the site and links here from its
-  Teams alert (?r=<id>.<token>). The review and the decision go through the Supabase edge fn review-approval.
+  Approve or reject one review for the website, linked from its Teams alert (?r=<id>.<token>):
+  a held 1-3★ website review (reviews-sync keeps it off the site until approved), or a 4-5★ WhatsApp rating
+  (customer-feedback asks; once approved, reviews-sync adds it to its product pages, with or without the customer's
+  "OK to publish"). The review and the decision go through the Supabase edge fn review-approval.
   This file holds no customer data; it is published as-is to GitHub Pages by publish.sh in this folder.
 -->
 <style>
@@ -48,11 +50,12 @@ button:disabled{opacity:.55;cursor:default}
 .primary{border:0;background:var(--accent);color:var(--accent-ink)}
 .ghost{border:1px solid var(--line);background:var(--panel);color:var(--ink)}
 .note{color:var(--muted);font-size:13px;margin:14px 2px 0}
+.empty{color:var(--muted);font-style:italic}
 </style>
 </head>
 <body>
 <main>
-  <h1>Website review<span>The Element</span></h1>
+  <h1><b id="heading">Review</b><span>The Element</span></h1>
   <div class="card" id="card" aria-live="polite">
     <p id="loading" style="margin:0;color:var(--muted)">Loading the review…</p>
     <div id="review" hidden>
@@ -60,6 +63,8 @@ button:disabled{opacity:.55;cursor:default}
       <div class="meta" id="meta"></div>
       <div class="title" id="title"></div>
       <div class="text" id="text"></div>
+      <div class="meta" id="where" hidden></div>
+      <div class="meta" id="consent" hidden></div>
     </div>
     <div class="status" id="status" hidden></div>
     <div class="actions" id="actions" hidden>
@@ -67,7 +72,7 @@ button:disabled{opacity:.55;cursor:default}
       <button class="ghost" id="reject" type="button">Keep off website</button>
     </div>
   </div>
-  <p class="note" id="note" hidden>Approving shows this review exactly as written and counts its stars in the product's rating. A review deleted from the Google Sheet will not appear, even if approved.</p>
+  <p class="note" id="note" hidden></p>
 </main>
 <script>
 const API = "https://urtwdqmiypjhnduspmwk.supabase.co/functions/v1/review-approval";
@@ -101,9 +106,19 @@ function show(r) {
   $("stars").setAttribute("aria-label", r.stars + " out of 5 stars");
   const when = r.date ? new Date(r.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
   $("meta").textContent = [r.name, r.product, when].filter(Boolean).join(" · ");
+  const whatsapp = r.kind === "whatsapp";
+  $("heading").textContent = whatsapp ? "WhatsApp rating" : "Website review";
   $("title").textContent = r.title;
   $("title").hidden = !r.title;
-  $("text").textContent = r.review;
+  $("text").textContent = r.review || (whatsapp ? "No comment, only the stars." : "");
+  $("text").className = "text" + (r.review ? "" : " empty");
+  $("where").textContent = whatsapp ? (r.goes_on && r.goes_on.length ? "Goes on: " + r.goes_on.join(", ") : "No product page found for this order.") : "";
+  $("where").hidden = !whatsapp;
+  $("consent").textContent = whatsapp ? (r.ok_to_publish ? "The customer ticked OK to publish." : "The customer did not tick OK to publish.") : "";
+  $("consent").hidden = !whatsapp;
+  $("note").textContent = whatsapp
+    ? "Approving shows the first name, stars and comment on these product pages and counts the stars in their rating."
+    : "Approving shows this review exactly as written and counts its stars in the product's rating. A review deleted from the Google Sheet will not appear, even if approved.";
   const [cls, label] = STATUS[r.status] || STATUS.new;
   $("status").className = "status " + cls;
   $("status").textContent = (r.test ? "TEST review, nothing goes on the website. " : "") + label;
@@ -111,7 +126,7 @@ function show(r) {
   $("actions").hidden = false;
   $("note").hidden = r.status === "approved";
   // A decision can be changed: the page only offers what would change something.
-  $("approve").hidden = r.status === "approved";
+  $("approve").hidden = r.status === "approved" || (whatsapp && !r.can_publish);
   $("reject").hidden = r.status === "hidden";
   $("reject").textContent = r.status === "approved" ? "Take off website" : "Keep off website";
   $("reject").className = r.status === "approved" ? "primary" : "ghost";
